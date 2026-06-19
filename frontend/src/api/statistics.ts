@@ -14,11 +14,36 @@ export interface CorrelationResult {
   matrix: number[][]
 }
 
+export interface DescribeResult {
+  columns: string[]
+  stats: Record<string, Record<string, number>>
+}
+
+export interface FrequencyResult {
+  column: string
+  categories: string[]
+  counts: number[]
+}
+
 export function describeStats(datasetId: number, source: 'original' | 'processed' = 'processed') {
   return request.post<ApiResponse<{ columns: string[]; stats: Record<string, Record<string, number>> }>>(
     '/statistics/describe',
     { dataset_id: datasetId, source },
   )
+}
+
+export function frequencyStats(
+  datasetId: number,
+  column: string,
+  source: 'original' | 'processed' = 'processed',
+  topN = 20,
+) {
+  return request.post<ApiResponse<FrequencyResult>>('/statistics/frequency', {
+    dataset_id: datasetId,
+    source,
+    column,
+    top_n: topN,
+  })
 }
 
 export function groupByStats(

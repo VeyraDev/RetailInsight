@@ -2,9 +2,19 @@ import request from './request'
 import type { ApiResponse } from '@/types/api'
 
 export interface CleaningOperation {
-  type: 'drop_duplicates' | 'drop_na_rows' | 'fill_na' | 'drop_outliers' | 'cap_outliers'
+  type:
+    | 'drop_duplicates'
+    | 'drop_na_rows'
+    | 'fill_na'
+    | 'drop_outliers'
+    | 'cap_outliers'
+    | 'drop_high_missing_cols'
+    | 'convert_type'
   column?: string
-  method?: 'mean' | 'median' | 'mode' | 'iqr' | 'zscore' | 'isolation_forest'
+  method?: 'mean' | 'median' | 'mode' | 'constant' | 'iqr' | 'zscore' | 'isolation_forest'
+  value?: string | number
+  threshold?: number
+  target_type?: 'numeric' | 'datetime'
 }
 
 export interface CleaningStats {

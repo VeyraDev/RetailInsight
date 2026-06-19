@@ -1,3 +1,5 @@
+import json
+
 from sqlalchemy.orm import Session, joinedload
 
 from app.models.cleaning_rule import CleaningRule
@@ -12,13 +14,18 @@ class CleaningRepository:
         self.db.add(task)
         self.db.flush()
         for i, op in enumerate(operations or []):
+            extra = {
+                k: op[k]
+                for k in ("value", "threshold", "target_type")
+                if op.get(k) is not None
+            }
             self.db.add(
                 CleaningRule(
                     task_id=task.id,
                     rule_type=op.get("type", ""),
                     target_column=op.get("column") or "",
                     method=op.get("method") or "",
-                    params_json="{}",
+                    params_json=json.dumps(extra),
                     order_index=i,
                 )
             )

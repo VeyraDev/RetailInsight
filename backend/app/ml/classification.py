@@ -1,6 +1,7 @@
 import numpy as np
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.linear_model import LogisticRegression
+from sklearn.tree import DecisionTreeClassifier
 from sklearn.metrics import (
     accuracy_score,
     confusion_matrix,
@@ -21,6 +22,15 @@ def run_random_forest(X, y) -> dict:
     return _run_classifier(
         "random_forest",
         RandomForestClassifier(n_estimators=100, random_state=RANDOM_STATE, max_depth=10),
+        X,
+        y,
+    )
+
+
+def run_decision_tree(X, y) -> dict:
+    return _run_classifier(
+        "decision_tree",
+        DecisionTreeClassifier(max_depth=8, random_state=RANDOM_STATE),
         X,
         y,
     )

@@ -40,7 +40,7 @@
       <el-tab-pane label="亏损订单识别" name="classification" class="ml-tab-pane">
         <p class="tab-hint">{{ classLabelHint }}</p>
         <el-button type="primary" :loading="running" :disabled="running" @click="runClassify">
-          运行分类（逻辑回归 vs 随机森林）
+          运行分类（逻辑回归 vs 随机森林 vs 决策树）
         </el-button>
         <MlResultPanel v-if="classResults.length" :results="classResults" type="classification" />
         <WorkbenchEmpty v-else text="点击运行分类分析" @action="runClassify" />
@@ -49,18 +49,27 @@
       <el-tab-pane label="销售额预测" name="regression" class="ml-tab-pane">
         <p class="tab-hint">目标变量：Sales</p>
         <el-button type="primary" :loading="running" :disabled="running" @click="runRegress">
-          运行回归（线性回归 vs 随机森林）
+          运行回归（线性回归 vs 随机森林 vs 梯度提升）
         </el-button>
         <MlResultPanel v-if="regressResults.length" :results="regressResults" type="regression" />
         <WorkbenchEmpty v-else text="点击运行回归分析" @action="runRegress" />
+      </el-tab-pane>
+      <el-tab-pane label="业务特征分布" name="pca" class="ml-tab-pane">
+        <p class="tab-hint">对 Sales / Profit / Quantity / Discount 等数值特征做 PCA 二维投影</p>
+        <el-button type="primary" :loading="running" :disabled="running" @click="runPca">
+          运行 PCA 降维
+        </el-button>
+        <div v-if="pcaPoints.length" ref="pcaRef" class="pca-chart" />
+        <WorkbenchEmpty v-else text="点击运行 PCA 查看业务特征分布" @action="runPca" />
       </el-tab-pane>
     </el-tabs>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, nextTick, onUnmounted, ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
+import * as echarts from 'echarts'
 import DatasetStepNav from '@/components/DatasetStepNav.vue'
 import MlResultPanel from '@/components/MlResultPanel.vue'
 import WorkbenchEmpty from '@/components/WorkbenchEmpty.vue'
@@ -70,6 +79,7 @@ import { useAnalysisStore } from '@/stores/analysis'
 import {
   runClassification,
   runClustering,
+  runDimensionReduction,
   runRegression,
   type MlAlgorithmResult,
 } from '@/api/ml'
@@ -83,6 +93,9 @@ const activeTab = ref(analysisStore.getMlState(0).activeTab)
 const clusterResults = ref<MlAlgorithmResult[]>(analysisStore.getMlState(0).clusterResults)
 const classResults = ref<MlAlgorithmResult[]>(analysisStore.getMlState(0).classResults)
 const regressResults = ref<MlAlgorithmResult[]>(analysisStore.getMlState(0).regressResults)
+const pcaPoints = ref<{ x: number; y: number }[]>(analysisStore.getMlState(0).pcaPoints)
+const pcaRef = ref<HTMLDivElement | null>(null)
+let pcaChart: echarts.ECharts | null = null
 const columnHint = ref('')
 const hasProfitColumn = ref(true)
 
@@ -102,10 +115,11 @@ function persistMlState() {
     clusterResults: clusterResults.value,
     classResults: classResults.value,
     regressResults: regressResults.value,
+    pcaPoints: pcaPoints.value,
   })
 }
 
-watch([source, activeTab, clusterResults, classResults, regressResults], persistMlState, { deep: true })
+watch([source, activeTab, clusterResults, classResults, regressResults, pcaPoints], persistMlState, { deep: true })
 
 watch(datasetId, (id) => {
   if (!id) return
@@ -115,6 +129,7 @@ watch(datasetId, (id) => {
   clusterResults.value = s.clusterResults
   classResults.value = s.classResults
   regressResults.value = s.regressResults
+  pcaPoints.value = s.pcaPoints
 }, { immediate: true })
 
 watch(ready, async (v) => {
@@ -189,6 +204,60 @@ async function runRegress() {
   }
 }
 
+function renderPcaChart() {
+  if (!pcaRef.value || !pcaPoints.value.length) return
+  if (!pcaChart) pcaChart = echarts.init(pcaRef.value)
+  pcaChart.setOption({
+    backgroundColor: 'transparent',
+    title: { text: 'PCA 业务特征分布', left: 'center', textStyle: { color: '#2D5A3D', fontSize: 16 } },
+    tooltip: { trigger: 'item', formatter: (p: { value: number[] }) => `PC1: ${p.value[0]}<br/>PC2: ${p.value[1]}` },
+    grid: { left: 48, right: 24, top: 48, bottom: 48, containLabel: true },
+    xAxis: { type: 'value', name: 'PC1', scale: true },
+    yAxis: { type: 'value', name: 'PC2', scale: true },
+    series: [{
+      type: 'scatter',
+      data: pcaPoints.value.map((p) => [p.x, p.y]),
+      symbolSize: 6,
+      itemStyle: { color: '#C17A3A', opacity: 0.75 },
+    }],
+  }, true)
+  pcaChart.resize()
+}
+
+async function runPca() {
+  if (!datasetId.value) return
+  running.value = true
+  try {
+    const res = await runDimensionReduction(datasetId.value, source.value)
+    pcaPoints.value = res.data.data.pca.points
+    await nextTick()
+    renderPcaChart()
+    ElMessage.success(`PCA 完成（特征：${res.data.data.feature_columns.join('、')}）`)
+  } catch {
+    /* 拦截器已提示 */
+  } finally {
+    running.value = false
+  }
+}
+
+watch(pcaPoints, async () => {
+  if (pcaPoints.value.length) {
+    await nextTick()
+    renderPcaChart()
+  }
+})
+
+watch(activeTab, async (tab) => {
+  if (tab === 'pca' && pcaPoints.value.length) {
+    await nextTick()
+    renderPcaChart()
+  }
+})
+
+onUnmounted(() => {
+  pcaChart?.dispose()
+})
+
 </script>
 
 <style scoped>
@@ -257,5 +326,11 @@ async function runRegress() {
   color: var(--ri-text-muted);
   font-size: 13px;
   margin: 0;
+}
+
+.pca-chart {
+  width: 100%;
+  min-height: 360px;
+  flex: 1;
 }
 </style>

@@ -44,8 +44,10 @@ const ALGO_NAMES: Record<string, string> = {
   kmeans: 'KMeans 聚类',
   dbscan: 'DBSCAN 聚类',
   logistic_regression: '逻辑回归',
-  random_forest: '随机森林（分类）',
+  random_forest: '随机森林',
+  decision_tree: '决策树',
   linear_regression: '线性回归',
+  gradient_boosting: '梯度提升回归',
 }
 
 function algoLabel(a: string) {

@@ -21,6 +21,8 @@ def generate_chart_data(df: pd.DataFrame, config: dict) -> dict:
         return _boxplot(df, config)
     if chart_type == "pie":
         return _pie(df, config)
+    if chart_type == "histogram":
+        return _histogram(df, config)
     if chart_type == "line" and config.get("time_grain"):
         return _time_line(df, config)
     return _grouped_bar_line(df, config)
@@ -163,6 +165,25 @@ def _heatmap(df: pd.DataFrame, config: dict) -> dict:
         "y_axis_name": "",
         "matrix": corr.values.tolist(),
         "labels": cols,
+    }
+
+
+def _histogram(df: pd.DataFrame, config: dict) -> dict:
+    y_col = config.get("y_column") or config.get("x_column")
+    if not y_col or y_col not in df.columns:
+        raise HTTPException(status_code=400, detail="请指定数值列")
+    values = pd.to_numeric(df[y_col], errors="coerce").dropna()
+    if values.empty:
+        raise HTTPException(status_code=400, detail=f"列 {y_col} 无有效数值")
+    counts, edges = np.histogram(values, bins=min(20, max(5, int(len(values) ** 0.5))))
+    categories = [f"{edges[i]:.2g}–{edges[i + 1]:.2g}" for i in range(len(counts))]
+    return {
+        "chart_type": "histogram",
+        "title": config.get("title") or f"{y_col} 分布",
+        "categories": categories,
+        "series": [{"name": "频数", "data": [int(c) for c in counts]}],
+        "x_axis_name": y_col,
+        "y_axis_name": "频数",
     }
 
 

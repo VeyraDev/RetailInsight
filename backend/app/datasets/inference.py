@@ -1,11 +1,6 @@
 import pandas as pd
 
-from app.quality.detectors import (
-    detect_outliers_iqr,
-    detect_outliers_isolation_forest,
-    detect_outliers_zscore,
-    outlier_mask_union,
-)
+from app.quality.detectors import detect_outliers_iqr, detect_outliers_zscore
 
 
 def infer_column_types(df: pd.DataFrame) -> list[dict]:
@@ -34,16 +29,23 @@ def infer_column_types(df: pd.DataFrame) -> list[dict]:
 def _detect_type(series: pd.Series) -> tuple[str, bool]:
     if pd.api.types.is_numeric_dtype(series):
         return "numeric", True
+
     coerced = pd.to_numeric(series, errors="coerce")
     if coerced.notna().sum() >= max(3, int(len(series) * 0.5)):
         return "numeric", True
-    if pd.api.types.is_datetime64_any_dtype(series):
-        return "datetime", False
-    parsed = pd.to_datetime(series, errors="coerce")
-    if parsed.notna().sum() >= max(1, int(len(series) * 0.8)):
-        return "datetime", False
+
+    name = str(series.name).lower()
+    date_keywords = ["date", "time", "日期", "时间"]
+
+    if any(k in name for k in date_keywords):
+        sample = series.dropna().astype(str).head(200)
+        parsed = pd.to_datetime(sample, errors="coerce")
+        if parsed.notna().sum() >= max(1, int(len(sample) * 0.8)):
+            return "datetime", False
+
     if pd.api.types.is_bool_dtype(series):
         return "boolean", False
+
     return "text", False
 
 
@@ -60,7 +62,7 @@ def dataset_stats(df: pd.DataFrame) -> dict:
 
 
 def attach_outlier_stats(df: pd.DataFrame, columns: list[dict]) -> list[dict]:
-    """为列元信息补充异常值统计（与质量检测一致）。"""
+    """为列元信息补充异常值统计（与质量检测一致，默认不含 Isolation Forest）。"""
     out: list[dict] = []
     for col in columns:
         item = dict(col)
@@ -75,10 +77,12 @@ def attach_outlier_stats(df: pd.DataFrame, columns: list[dict]) -> list[dict]:
         series = df[name]
         if not pd.api.types.is_numeric_dtype(series):
             series = pd.to_numeric(series, errors="coerce")
-        iqr_count = int(detect_outliers_iqr(series).sum())
-        zscore_count = int(detect_outliers_zscore(series).sum())
-        iforest_count = int(detect_outliers_isolation_forest(series).sum())
-        union_count = int(outlier_mask_union(series).sum())
+        iqr_mask = detect_outliers_iqr(series)
+        zscore_mask = detect_outliers_zscore(series)
+        iqr_count = int(iqr_mask.sum())
+        zscore_count = int(zscore_mask.sum())
+        iforest_count = 0
+        union_count = int((iqr_mask | zscore_mask).sum())
         item["outlier_iqr"] = iqr_count
         item["outlier_zscore"] = zscore_count
         item["outlier_iforest"] = iforest_count

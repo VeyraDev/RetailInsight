@@ -46,6 +46,15 @@ CHART_TEMPLATES = [
         "agg": "none",
     },
     {
+        "id": "sales_histogram",
+        "name": "销售额分布",
+        "description": "Sales 字段直方图",
+        "chart_type": "histogram",
+        "x_column": "Sales",
+        "y_column": "Sales",
+        "agg": "none",
+    },
+    {
         "id": "correlation_heatmap",
         "name": "指标相关性",
         "description": "数值列相关矩阵热力图",

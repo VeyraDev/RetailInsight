@@ -1,5 +1,5 @@
 import numpy as np
-from sklearn.ensemble import RandomForestRegressor
+from sklearn.ensemble import GradientBoostingRegressor, RandomForestRegressor
 from sklearn.linear_model import LinearRegression
 from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
 from sklearn.model_selection import train_test_split
@@ -15,6 +15,15 @@ def run_random_forest_regressor(X, y) -> dict:
     return _run_regressor(
         "random_forest",
         RandomForestRegressor(n_estimators=100, random_state=RANDOM_STATE, max_depth=12),
+        X,
+        y,
+    )
+
+
+def run_gradient_boosting_regressor(X, y) -> dict:
+    return _run_regressor(
+        "gradient_boosting",
+        GradientBoostingRegressor(n_estimators=100, random_state=RANDOM_STATE, max_depth=5),
         X,
         y,
     )

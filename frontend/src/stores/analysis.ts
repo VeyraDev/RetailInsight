@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import type { MlAlgorithmResult } from '@/api/ml'
-import type { CorrelationResult, GroupByResult } from '@/api/statistics'
+import type { CorrelationResult, DescribeResult, FrequencyResult, GroupByResult } from '@/api/statistics'
 
 export interface MlPageState {
   source: 'original' | 'processed'
@@ -9,16 +9,20 @@ export interface MlPageState {
   clusterResults: MlAlgorithmResult[]
   classResults: MlAlgorithmResult[]
   regressResults: MlAlgorithmResult[]
+  pcaPoints: { x: number; y: number }[]
 }
 
 export interface StatsPageState {
   source: 'original' | 'processed'
-  analysisType: 'groupby' | 'correlation'
+  analysisType: 'groupby' | 'correlation' | 'describe' | 'frequency'
   groupColumn: string
   valueColumn: string
+  freqColumn: string
   agg: string
   groupResult: GroupByResult | null
   correlationResult: CorrelationResult | null
+  describeResult: DescribeResult | null
+  frequencyResult: FrequencyResult | null
 }
 
 function defaultMlState(): MlPageState {
@@ -28,6 +32,7 @@ function defaultMlState(): MlPageState {
     clusterResults: [],
     classResults: [],
     regressResults: [],
+    pcaPoints: [],
   }
 }
 
@@ -37,9 +42,12 @@ function defaultStatsState(): StatsPageState {
     analysisType: 'groupby',
     groupColumn: 'Region',
     valueColumn: 'Sales',
+    freqColumn: 'Region',
     agg: 'sum',
     groupResult: null,
     correlationResult: null,
+    describeResult: null,
+    frequencyResult: null,
   }
 }
 

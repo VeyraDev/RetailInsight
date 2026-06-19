@@ -24,6 +24,8 @@
               <el-select v-model="analysisType" style="width: 100%">
                 <el-option label="分组聚合" value="groupby" />
                 <el-option label="相关矩阵" value="correlation" />
+                <el-option label="描述性统计" value="describe" />
+                <el-option label="频数统计" value="frequency" />
               </el-select>
             </el-form-item>
             <template v-if="analysisType === 'groupby'">
@@ -45,6 +47,11 @@
                 </el-select>
               </el-form-item>
             </template>
+            <el-form-item v-if="analysisType === 'frequency'" label="统计列">
+              <el-select v-model="freqColumn" filterable style="width: 100%">
+                <el-option v-for="c in columns" :key="c" :label="c" :value="c" />
+              </el-select>
+            </el-form-item>
             <el-button type="primary" :loading="loading" @click="runAnalysis">运行分析</el-button>
             <el-button class="ri-btn-outline" @click="applyPreset">推荐配置</el-button>
           </el-form>
@@ -66,9 +73,37 @@
           </template>
           <WorkbenchEmpty v-else text="配置参数后点击「运行分析」" @action="runAnalysis" />
         </template>
-        <template v-else>
+
+        <template v-else-if="analysisType === 'correlation'">
           <div v-if="correlationResult" ref="heatRef" class="chart-fill" />
           <WorkbenchEmpty v-else text="配置参数后点击「运行分析」" @action="runAnalysis" />
+        </template>
+
+        <template v-else-if="analysisType === 'describe'">
+          <template v-if="describeResult && describeTable.length">
+            <h3 class="ri-pane-title">数值列描述性统计</h3>
+            <div class="ri-pane-scroll">
+              <el-table :data="describeTable" size="small" class="flat-table">
+                <el-table-column prop="metric" label="指标" width="100" fixed />
+                <el-table-column
+                  v-for="col in describeResult.columns"
+                  :key="col"
+                  :prop="col"
+                  :label="col"
+                  min-width="88"
+                />
+              </el-table>
+            </div>
+          </template>
+          <WorkbenchEmpty v-else text="点击运行分析查看 count/mean/std 等统计量" @action="runAnalysis" />
+        </template>
+
+        <template v-else>
+          <template v-if="frequencyResult">
+            <h3 class="ri-pane-title">「{{ frequencyResult.column }}」频数 Top {{ frequencyResult.categories.length }}</h3>
+            <div ref="freqRef" class="chart-fill" />
+          </template>
+          <WorkbenchEmpty v-else text="选择列后点击「运行分析」" @action="runAnalysis" />
         </template>
       </div>
     </div>
@@ -82,7 +117,16 @@ import * as echarts from 'echarts'
 import DatasetStepNav from '@/components/DatasetStepNav.vue'
 import WorkbenchEmpty from '@/components/WorkbenchEmpty.vue'
 import { getColumns, type ColumnInfo } from '@/api/datasets'
-import { correlationStats, groupByStats, type CorrelationResult, type GroupByResult } from '@/api/statistics'
+import {
+  correlationStats,
+  describeStats,
+  frequencyStats,
+  groupByStats,
+  type CorrelationResult,
+  type DescribeResult,
+  type FrequencyResult,
+  type GroupByResult,
+} from '@/api/statistics'
 import { useAnalysisStore } from '@/stores/analysis'
 import { useDatasetStore } from '@/stores/dataset'
 
@@ -99,11 +143,16 @@ const analysisType = ref(pageState.analysisType)
 const columnInfos = ref<ColumnInfo[]>([])
 const groupColumn = ref(pageState.groupColumn)
 const valueColumn = ref(pageState.valueColumn)
+const freqColumn = ref(pageState.freqColumn)
 const agg = ref(pageState.agg)
 const groupResult = ref<GroupByResult | null>(pageState.groupResult)
 const correlationResult = ref<CorrelationResult | null>(pageState.correlationResult)
+const describeResult = ref<DescribeResult | null>(pageState.describeResult)
+const frequencyResult = ref<FrequencyResult | null>(pageState.frequencyResult)
 const heatRef = ref<HTMLDivElement | null>(null)
-let chart: echarts.ECharts | null = null
+const freqRef = ref<HTMLDivElement | null>(null)
+let heatChart: echarts.ECharts | null = null
+let freqChart: echarts.ECharts | null = null
 
 const columns = computed(() => columnInfos.value.map((c) => c.column_name))
 const numericColumns = computed(() => columnInfos.value.filter((c) => c.is_numeric).map((c) => c.column_name))
@@ -115,32 +164,49 @@ const groupTable = computed(() => {
   }))
 })
 
+const describeTable = computed(() => {
+  if (!describeResult.value) return []
+  const metrics = Object.keys(describeResult.value.stats)
+  return metrics.map((metric) => {
+    const row: Record<string, string | number> = { metric }
+    for (const col of describeResult.value!.columns) {
+      const val = describeResult.value!.stats[metric]?.[col]
+      row[col] = val != null ? val : '—'
+    }
+    return row
+  })
+})
+
 function persistState() {
   analysisStore.patchStats(datasetId, {
     source: source.value,
     analysisType: analysisType.value,
     groupColumn: groupColumn.value,
     valueColumn: valueColumn.value,
+    freqColumn: freqColumn.value,
     agg: agg.value,
     groupResult: groupResult.value,
     correlationResult: correlationResult.value,
+    describeResult: describeResult.value,
+    frequencyResult: frequencyResult.value,
   })
 }
 
-watch([source, analysisType, groupColumn, valueColumn, agg], persistState)
+watch([source, analysisType, groupColumn, valueColumn, freqColumn, agg], persistState)
 
 function applyPreset() {
   analysisType.value = 'groupby'
   groupColumn.value = columns.value.includes('Region') ? 'Region' : columns.value[0] || ''
   valueColumn.value = columns.value.includes('Sales') ? 'Sales' : numericColumns.value[0] || ''
+  freqColumn.value = columns.value.includes('Region') ? 'Region' : columns.value[0] || ''
   agg.value = 'sum'
   persistState()
 }
 
 function renderHeatmap(data: CorrelationResult) {
   if (!heatRef.value) return
-  if (!chart) chart = echarts.init(heatRef.value)
-  chart.setOption({
+  if (!heatChart) heatChart = echarts.init(heatRef.value)
+  heatChart.setOption({
     backgroundColor: 'transparent',
     tooltip: { position: 'top' },
     grid: { left: 72, right: 24, top: 24, bottom: 72, containLabel: true },
@@ -153,7 +219,29 @@ function renderHeatmap(data: CorrelationResult) {
       label: { show: false },
     }],
   }, true)
-  chart.resize()
+  heatChart.resize()
+}
+
+function renderFrequency(data: FrequencyResult) {
+  if (!freqRef.value) return
+  if (!freqChart) freqChart = echarts.init(freqRef.value)
+  freqChart.setOption({
+    backgroundColor: 'transparent',
+    tooltip: { trigger: 'axis' },
+    grid: { left: 48, right: 24, top: 24, bottom: 72, containLabel: true },
+    xAxis: {
+      type: 'category',
+      data: data.categories,
+      axisLabel: { rotate: 35, interval: 0 },
+    },
+    yAxis: { type: 'value', name: '频数' },
+    series: [{
+      type: 'bar',
+      data: data.counts,
+      itemStyle: { color: '#2D5A3D' },
+    }],
+  }, true)
+  freqChart.resize()
 }
 
 async function runAnalysis() {
@@ -162,11 +250,19 @@ async function runAnalysis() {
     if (analysisType.value === 'groupby') {
       const res = await groupByStats(datasetId, groupColumn.value, valueColumn.value, agg.value, source.value)
       groupResult.value = res.data.data
-    } else {
+    } else if (analysisType.value === 'correlation') {
       const res = await correlationStats(datasetId, source.value)
       correlationResult.value = res.data.data
       await nextTick()
       renderHeatmap(res.data.data)
+    } else if (analysisType.value === 'describe') {
+      const res = await describeStats(datasetId, source.value)
+      describeResult.value = res.data.data
+    } else {
+      const res = await frequencyStats(datasetId, freqColumn.value, source.value)
+      frequencyResult.value = res.data.data
+      await nextTick()
+      renderFrequency(res.data.data)
     }
     persistState()
   } finally {
@@ -175,19 +271,24 @@ async function runAnalysis() {
 }
 
 function onResize() {
-  chart?.resize()
+  heatChart?.resize()
+  freqChart?.resize()
 }
 
 onMounted(async () => {
   datasetStore.setCurrentId(datasetId)
   const res = await getColumns(datasetId)
   columnInfos.value = res.data.data
-  if (!pageState.groupResult && !pageState.correlationResult) {
+  if (!pageState.groupResult && !pageState.correlationResult && !pageState.describeResult && !pageState.frequencyResult) {
     applyPreset()
   }
   if (analysisType.value === 'correlation' && correlationResult.value) {
     await nextTick()
     renderHeatmap(correlationResult.value)
+  }
+  if (analysisType.value === 'frequency' && frequencyResult.value) {
+    await nextTick()
+    renderFrequency(frequencyResult.value)
   }
   pageLoading.value = false
   window.addEventListener('resize', onResize)
@@ -195,7 +296,8 @@ onMounted(async () => {
 
 onUnmounted(() => {
   window.removeEventListener('resize', onResize)
-  chart?.dispose()
+  heatChart?.dispose()
+  freqChart?.dispose()
 })
 </script>
 
@@ -221,7 +323,7 @@ onUnmounted(() => {
 .chart-fill {
   flex: 1;
   width: 100%;
-  min-height: 0;
+  min-height: 320px;
 }
 
 .flat-table :deep(.el-table__inner-wrapper::before) {

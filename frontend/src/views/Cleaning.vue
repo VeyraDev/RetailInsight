@@ -50,6 +50,8 @@
                 <el-radio label="drop_duplicates">去重</el-radio>
                 <el-radio label="drop_na_rows">删行</el-radio>
                 <el-radio label="fill_na">填值</el-radio>
+                <el-radio label="drop_high_missing_cols">删高缺失列</el-radio>
+                <el-radio label="convert_type">类型转换</el-radio>
                 <el-radio label="drop_outliers">删异常</el-radio>
                 <el-radio label="cap_outliers">截断异常</el-radio>
               </el-radio-group>
@@ -71,6 +73,23 @@
                 <el-option label="均值（数值列）" value="mean" />
                 <el-option label="中位数（数值列）" value="median" />
                 <el-option label="众数" value="mode" />
+                <el-option label="指定值" value="constant" />
+              </el-select>
+            </el-form-item>
+
+            <el-form-item v-if="opType === 'fill_na' && opMethod === 'constant'" label="指定填充值">
+              <el-input v-model="fillValue" placeholder="如 0、未知、N/A" />
+            </el-form-item>
+
+            <el-form-item v-if="opType === 'drop_high_missing_cols'" label="缺失率阈值">
+              <el-slider v-model="missingThreshold" :min="10" :max="90" :format-tooltip="(v: number) => `${v}%`" />
+              <span class="threshold-hint">删除缺失率超过 {{ missingThreshold }}% 的列</span>
+            </el-form-item>
+
+            <el-form-item v-if="opType === 'convert_type'" label="目标类型">
+              <el-select v-model="targetType" style="width: 100%">
+                <el-option label="文本 → 数值" value="numeric" />
+                <el-option label="文本 → 日期" value="datetime" />
               </el-select>
             </el-form-item>
 
@@ -234,16 +253,20 @@ const lastResult = ref<CleaningTask | null>(null)
 const resultTab = ref('current')
 const opType = ref<CleaningOperation['type']>('drop_duplicates')
 const opColumn = ref('')
-const opMethod = ref<'mean' | 'median' | 'mode'>('median')
+const opMethod = ref<'mean' | 'median' | 'mode' | 'constant'>('median')
+const fillValue = ref('')
+const missingThreshold = ref(50)
+const targetType = ref<'numeric' | 'datetime'>('numeric')
 const outlierMethod = ref<'iqr' | 'zscore' | 'isolation_forest'>('iqr')
 const showSaveTemplate = ref(false)
 const templateName = ref('')
 const selectedTemplateId = ref<number | undefined>()
 
-const needsColumn = computed(() => opType.value !== 'drop_duplicates')
+const needsColumn = computed(() => !['drop_duplicates', 'drop_high_missing_cols'].includes(opType.value))
 const isOutlierOp = computed(() => opType.value === 'drop_outliers' || opType.value === 'cap_outliers')
 const columnLabel = computed(() => {
   if (opType.value === 'drop_na_rows') return '选择要检查的列'
+  if (opType.value === 'convert_type') return '选择要转换的列'
   if (isOutlierOp.value) return '选择数值列'
   return '选择要填充的列'
 })
@@ -254,6 +277,12 @@ const currentOpDescription = computed(() => {
   }
   if (opType.value === 'drop_na_rows') {
     return '指定列存在空值时，删除整行。'
+  }
+  if (opType.value === 'drop_high_missing_cols') {
+    return '删除缺失率超过阈值的整列，适合清理几乎全空的字段。'
+  }
+  if (opType.value === 'convert_type') {
+    return '将文本列转换为数值或日期，便于统计与建模。'
   }
   if (opType.value === 'drop_outliers') {
     return '删除指定列中被判定为异常值的行。'
@@ -274,6 +303,9 @@ const selectableColumns = computed(() => {
   }
   if (opType.value === 'drop_na_rows' || opType.value === 'fill_na') {
     return columns.value.filter((c) => c.missing_count > 0)
+  }
+  if (opType.value === 'convert_type') {
+    return columns.value.filter((c) => !c.is_numeric && c.data_type !== 'datetime')
   }
   return columns.value
 })
@@ -342,9 +374,19 @@ function formatOp(op: CleaningOperation) {
     return `截断列「${op.column}」${m}异常值`
   }
   if (op.type === 'fill_na') {
+    if (op.method === 'constant') {
+      return `列「${op.column}」空值填充为「${op.value ?? ''}」`
+    }
     const m =
       op.method === 'mean' ? '均值' : op.method === 'median' ? '中位数' : '众数'
     return `列「${op.column}」空值填充为${m}`
+  }
+  if (op.type === 'drop_high_missing_cols') {
+    return `删除缺失率超过 ${Math.round((op.threshold ?? 0.5) * 100)}% 的列`
+  }
+  if (op.type === 'convert_type') {
+    const t = op.target_type === 'datetime' ? '日期' : '数值'
+    return `列「${op.column}」转换为${t}`
   }
   return op.type
 }
@@ -359,8 +401,16 @@ function addOperation() {
     queue.value.push({ type: 'drop_duplicates' })
     return
   }
-  if (!opColumn.value) {
+  if (opType.value === 'drop_high_missing_cols') {
+    queue.value.push({ type: 'drop_high_missing_cols', threshold: missingThreshold.value / 100 })
+    return
+  }
+  if (!opColumn.value && needsColumn.value) {
     ElMessage.warning('请选择列')
+    return
+  }
+  if (opType.value === 'fill_na' && opMethod.value === 'constant' && !fillValue.value.trim()) {
+    ElMessage.warning('请输入指定填充值')
     return
   }
   if (opType.value === 'fill_na' && (opMethod.value === 'mean' || opMethod.value === 'median')) {
@@ -379,6 +429,17 @@ function addOperation() {
     queue.value.push({ type: opType.value, column: opColumn.value, method: outlierMethod.value })
   } else if (opType.value === 'drop_na_rows') {
     queue.value.push({ type: 'drop_na_rows', column: opColumn.value })
+  } else if (opType.value === 'convert_type') {
+    queue.value.push({ type: 'convert_type', column: opColumn.value, target_type: targetType.value })
+  } else if (opType.value === 'fill_na' && opMethod.value === 'constant') {
+    const raw = fillValue.value.trim()
+    const num = Number(raw)
+    queue.value.push({
+      type: 'fill_na',
+      column: opColumn.value,
+      method: 'constant',
+      value: Number.isFinite(num) && raw !== '' ? num : raw,
+    })
   } else {
     queue.value.push({ type: 'fill_na', column: opColumn.value, method: opMethod.value })
   }
@@ -570,6 +631,13 @@ onMounted(async () => {
 
 .action-row {
   margin-top: 8px;
+}
+
+.threshold-hint {
+  display: block;
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--ri-text-muted);
 }
 
 .flat-table :deep(.el-table__inner-wrapper::before) {

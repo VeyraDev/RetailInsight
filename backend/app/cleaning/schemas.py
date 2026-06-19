@@ -5,6 +5,9 @@ class CleaningOperation(BaseModel):
     type: str
     column: str | None = None
     method: str | None = None
+    value: str | float | int | None = None
+    threshold: float | None = Field(default=None, ge=0.0, le=1.0)
+    target_type: str | None = None
 
 
 class CleaningRunRequest(BaseModel):

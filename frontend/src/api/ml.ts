@@ -74,7 +74,7 @@ export function runClassification(datasetId: number, source: 'original' | 'proce
     dataset_id: datasetId,
     source,
     target_column: 'Profit',
-    algorithms: ['logistic_regression', 'random_forest'],
+    algorithms: ['logistic_regression', 'random_forest', 'decision_tree'],
   })
 }
 
@@ -83,7 +83,20 @@ export function runRegression(datasetId: number, source: 'original' | 'processed
     dataset_id: datasetId,
     source,
     target_column: 'Sales',
-    algorithms: ['linear_regression', 'random_forest'],
+    algorithms: ['linear_regression', 'random_forest', 'gradient_boosting'],
+  })
+}
+
+export interface DimensionReductionResponse {
+  dataset_id: number
+  feature_columns: string[]
+  pca: { points: PcaPoint[]; n_components: number }
+}
+
+export function runDimensionReduction(datasetId: number, source: 'original' | 'processed' = 'processed') {
+  return request.post<ApiResponse<DimensionReductionResponse>>('/ml/dimension-reduction', {
+    dataset_id: datasetId,
+    source,
   })
 }
 

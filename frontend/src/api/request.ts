@@ -6,7 +6,7 @@ import { TOKEN_KEY } from '@/types/api'
 
 const request = axios.create({
   baseURL: '/api',
-  timeout: 30000,
+  timeout: 120000,
 })
 
 request.interceptors.request.use((config: InternalAxiosRequestConfig) => {

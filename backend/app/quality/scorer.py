@@ -1,12 +1,7 @@
 import pandas as pd
 
 from app.datasets.inference import _detect_type
-from app.quality.detectors import (
-    detect_outliers_iqr,
-    detect_outliers_isolation_forest,
-    detect_outliers_zscore,
-    outlier_mask_union,
-)
+from app.quality.detectors import detect_outliers_iqr, detect_outliers_zscore
 
 
 def compute_quality_score(
@@ -52,11 +47,11 @@ def compute_quality_report(df: pd.DataFrame) -> dict:
             numeric_cells += len(valid)
             iqr_mask = detect_outliers_iqr(series)
             z_mask = detect_outliers_zscore(series)
-            if_mask = detect_outliers_isolation_forest(series)
-            union_mask = outlier_mask_union(series)
             iqr_count = int(iqr_mask.sum())
             zscore_count = int(z_mask.sum())
-            iforest_count = int(if_mask.sum())
+            # 默认质量检测不跑 Isolation Forest，避免上传和清洗阶段严重变慢
+            iforest_count = 0
+            union_mask = iqr_mask | z_mask
             union_count = int(union_mask.sum())
             outlier_cells += union_count
 

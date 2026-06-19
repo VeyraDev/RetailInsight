@@ -29,14 +29,20 @@ class CleaningService:
 
     def _rules_to_operations(self, task: CleaningTask) -> list[dict]:
         rules = sorted(task.rules, key=lambda r: r.order_index)
-        return [
-            {
+        ops: list[dict] = []
+        for r in rules:
+            op: dict = {
                 "type": r.rule_type,
                 "column": r.target_column or None,
                 "method": r.method or None,
             }
-            for r in rules
-        ]
+            try:
+                extra = json.loads(r.params_json or "{}")
+            except json.JSONDecodeError:
+                extra = {}
+            op.update(extra)
+            ops.append(op)
+        return ops
 
     def _stats_snapshot(self, stats: dict, quality: float | None = None) -> dict:
         snap = {
@@ -84,18 +90,16 @@ class CleaningService:
         df = self._input_df(ds)
         before_report = compute_quality_report(df)
         try:
-            ops = [op.model_dump() for op in body.operations]
+            ops = [op.model_dump(exclude_none=True) for op in body.operations]
             cleaned = apply_operations(df, ops)
         except ValueError as e:
             raise HTTPException(status_code=400, detail=str(e)) from e
         after_report = compute_quality_report(cleaned)
+        original_quality = ds.quality_score if ds.quality_score is not None else compute_quality_report(original_df)["quality_score"]
         return {
             "before_run": self._stats_snapshot(dataset_stats(df), before_report["quality_score"]),
             "after_run": self._stats_snapshot(dataset_stats(cleaned), after_report["quality_score"]),
-            "original": self._stats_snapshot(
-                dataset_stats(original_df),
-                compute_quality_report(original_df)["quality_score"],
-            ),
+            "original": self._stats_snapshot(dataset_stats(original_df), original_quality),
             "operation_labels": [operation_to_label(op) for op in ops],
         }
 
@@ -106,7 +110,7 @@ class CleaningService:
 
         original_df = load_dataframe(ds, "original")
         original_stats = dataset_stats(original_df)
-        original_quality = compute_quality_report(original_df)["quality_score"]
+        original_quality = ds.quality_score if ds.quality_score is not None else compute_quality_report(original_df)["quality_score"]
 
         input_source = "processed" if ds.current_version > 0 else "original"
         df = self._input_df(ds)
@@ -114,7 +118,7 @@ class CleaningService:
         before_quality = compute_quality_report(df)["quality_score"]
 
         try:
-            ops = [op.model_dump() for op in body.operations]
+            ops = [op.model_dump(exclude_none=True) for op in body.operations]
             cleaned = apply_operations(df, ops)
         except ValueError as e:
             raise HTTPException(status_code=400, detail=str(e)) from e

@@ -39,15 +39,16 @@
               <el-option label="饼图" value="pie" />
               <el-option label="散点图" value="scatter" />
               <el-option label="箱线图" value="box" />
+              <el-option label="直方图" value="histogram" />
               <el-option label="热力图" value="heatmap" />
             </el-select>
           </el-form-item>
-          <el-form-item v-if="form.chart_type !== 'heatmap'" label="X/分组列">
+          <el-form-item v-if="form.chart_type !== 'heatmap' && !isHistogram" label="X/分组列">
             <el-select v-model="form.group_column" filterable style="width: 100%" @change="onCustomConfigChange">
               <el-option v-for="c in columns" :key="c" :label="c" :value="c" />
             </el-select>
           </el-form-item>
-          <el-form-item v-if="needsY" label="Y/数值列">
+          <el-form-item v-if="needsY" :label="isHistogram ? '数值列' : 'Y/数值列'">
             <el-select v-model="form.value_column" filterable clearable style="width: 100%" @change="onCustomConfigChange">
               <el-option v-for="c in numericColumns" :key="c" :label="c" :value="c" />
             </el-select>
@@ -146,6 +147,7 @@ const columns = computed(() => columnInfos.value.map((c) => c.column_name))
 const numericColumns = computed(() => columnInfos.value.filter((c) => c.is_numeric).map((c) => c.column_name))
 const needsY = computed(() => !['heatmap'].includes(form.chart_type))
 const showAgg = computed(() => ['bar', 'line', 'pie'].includes(form.chart_type))
+const isHistogram = computed(() => form.chart_type === 'histogram')
 
 watch(hasProcessed, (v) => {
   form.source = v ? 'processed' : 'original'
@@ -285,6 +287,29 @@ function buildOption(data: ChartData): echarts.EChartsOption {
         type: 'boxplot',
         data: [s.data as number[]],
       })),
+    }
+  }
+  if (data.chart_type === 'histogram') {
+    const rotateLabels = categoryCount > 6
+    return {
+      backgroundColor: 'transparent',
+      color: colors,
+      title: { text: data.title, ...titleBase },
+      tooltip: { trigger: 'axis' },
+      grid: { left: 56, right: 48, top: 56, bottom: rotateLabels ? 72 : 56, containLabel: true },
+      xAxis: {
+        type: 'category',
+        data: data.categories,
+        name: data.x_axis_name,
+        axisLabel: { rotate: rotateLabels ? 35 : 0, interval: rotateLabels ? 'auto' : 0 },
+      },
+      yAxis: { type: 'value', name: data.y_axis_name || '频数' },
+      series: [{
+        name: data.series[0]?.name || '频数',
+        type: 'bar',
+        data: data.series[0]?.data as number[],
+        itemStyle: { color: '#2D5A3D' },
+      }],
     }
   }
   const rotateLabels = categoryCount > 6

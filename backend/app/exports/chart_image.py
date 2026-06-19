@@ -38,6 +38,14 @@ def chart_data_to_png_bytes(chart_data: dict) -> bytes:
             ax.scatter(xs, ys, alpha=0.6, s=12, c="#2d5a3d")
         ax.set_xlabel(chart_data.get("x_axis_name", ""))
         ax.set_ylabel(chart_data.get("y_axis_name", ""))
+    elif chart_type == "histogram":
+        categories = chart_data.get("categories", [])
+        values = (chart_data.get("series") or [{}])[0].get("data", [])
+        ax.bar(range(len(categories)), values, color="#2d5a3d", alpha=0.85)
+        ax.set_xticks(range(len(categories)))
+        ax.set_xticklabels(categories, rotation=35, ha="right", fontsize=7)
+        ax.set_xlabel(chart_data.get("x_axis_name", ""))
+        ax.set_ylabel(chart_data.get("y_axis_name", "频数"))
     else:
         categories = chart_data.get("categories", [])
         series_list = chart_data.get("series") or []

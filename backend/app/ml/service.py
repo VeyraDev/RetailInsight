@@ -6,12 +6,12 @@ from sqlalchemy.orm import Session
 from app.datasets.loader import load_dataframe
 from app.datasets.repository import DatasetRepository
 from app.logs.service import LogService
-from app.ml.classification import run_logistic_regression, run_random_forest
+from app.ml.classification import run_decision_tree, run_logistic_regression, run_random_forest
 from app.ml.clustering import run_dbscan, run_kmeans
 from app.ml.dimension import pca_2d
 from app.ml.evaluator import classification_insights, clustering_insights, regression_insights
 from app.ml.preprocess import DEFAULT_CLUSTER_FEATURES, prepare_cluster_features, prepare_supervised
-from app.ml.regression import run_linear_regression, run_random_forest_regressor
+from app.ml.regression import run_gradient_boosting_regressor, run_linear_regression, run_random_forest_regressor
 from app.ml.repository import AnalysisTaskRepository
 from app.ml.schemas import (
     MlClassificationRequest,
@@ -90,6 +90,7 @@ class MlService:
         runners = {
             "logistic_regression": lambda: run_logistic_regression(X, y),
             "random_forest": lambda: run_random_forest(X, y),
+            "decision_tree": lambda: run_decision_tree(X, y),
         }
 
         for name in algos:
@@ -135,6 +136,7 @@ class MlService:
         runners = {
             "linear_regression": lambda: run_linear_regression(X, y),
             "random_forest": lambda: run_random_forest_regressor(X, y),
+            "gradient_boosting": lambda: run_gradient_boosting_regressor(X, y),
         }
 
         for name in algos:
