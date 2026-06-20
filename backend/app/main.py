@@ -15,6 +15,7 @@ from app.ml.router import router as ml_router
 from app.quality.router import router as quality_router
 from app.statistics.router import router as statistics_router
 from app.core.config import get_settings
+from app.datasets.loader import DatasetFileNotFoundError
 
 
 @asynccontextmanager
@@ -49,6 +50,14 @@ app.include_router(logs_router)
 app.include_router(ml_router)
 app.include_router(charts_router)
 app.include_router(exports_router)
+
+
+@app.exception_handler(DatasetFileNotFoundError)
+async def dataset_file_not_found_handler(_request: Request, exc: DatasetFileNotFoundError):
+    return JSONResponse(
+        status_code=404,
+        content={"code": 404, "data": None, "msg": str(exc)},
+    )
 
 
 @app.exception_handler(HTTPException)

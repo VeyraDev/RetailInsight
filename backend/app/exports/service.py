@@ -150,10 +150,11 @@ class ExportService:
         self.db.commit()
 
     def _html_to_pdf(self, html_content: str, out_path: Path) -> None:
+        pdf_html = self._sanitize_html_for_pdf(html_content)
         try:
             from weasyprint import HTML
 
-            HTML(string=html_content).write_pdf(str(out_path))
+            HTML(string=pdf_html).write_pdf(str(out_path))
             return
         except Exception:
             pass
@@ -161,7 +162,7 @@ class ExportService:
             from xhtml2pdf import pisa
 
             with open(out_path, "wb") as f:
-                status = pisa.CreatePDF(html_content, dest=f, encoding="utf-8")
+                status = pisa.CreatePDF(pdf_html, dest=f, encoding="utf-8")
             if status.err:
                 raise RuntimeError("xhtml2pdf 渲染失败")
             return
@@ -170,3 +171,18 @@ class ExportService:
                 status_code=500,
                 detail=f"PDF 生成失败，请安装 WeasyPrint 或 xhtml2pdf：{exc}",
             ) from exc
+
+    @staticmethod
+    def _sanitize_html_for_pdf(html_content: str) -> str:
+        """xhtml2pdf 不支持 CSS var()，替换为字面量。"""
+        import re
+
+        replacements = {
+            r"var\(--green\)": "#2d5a3d",
+            r"var\(--muted\)": "#6b6b6b",
+            r"var\(--border\)": "#e8e8e8",
+        }
+        out = html_content
+        for pattern, value in replacements.items():
+            out = re.sub(pattern, value, out)
+        return out

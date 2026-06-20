@@ -8,6 +8,16 @@ from app.models.dataset import Dataset
 CSV_ENCODINGS = ("utf-8-sig", "utf-8", "gbk", "gb18030", "latin-1", "cp1252")
 
 
+class DatasetFileNotFoundError(Exception):
+    """数据库记录存在，但磁盘上的数据文件已被删除或移动。"""
+
+    def __init__(self, path: Path, source: str = "original"):
+        self.path = path
+        self.source = source
+        label = "清洗后" if source == "processed" else "原始"
+        super().__init__(f"{label}数据文件已丢失，请重新上传该数据集（路径不存在）")
+
+
 def read_csv_file(path: Path) -> pd.DataFrame:
     last_err: Exception | None = None
     for enc in CSV_ENCODINGS:
@@ -24,7 +34,7 @@ def load_dataframe(dataset: Dataset, source: str = "original") -> pd.DataFrame:
     else:
         path = Path(dataset.file_path)
     if not path.exists():
-        raise FileNotFoundError(f"数据文件不存在: {path}")
+        raise DatasetFileNotFoundError(path, source)
     if path.suffix.lower() in (".xlsx", ".xls"):
         df = pd.read_excel(path)
     else:

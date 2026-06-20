@@ -15,7 +15,12 @@ from app.ml.preprocess import RANDOM_STATE
 
 
 def run_logistic_regression(X, y) -> dict:
-    return _run_classifier("logistic_regression", LogisticRegression(max_iter=500, random_state=RANDOM_STATE), X, y)
+    return _run_classifier(
+        "logistic_regression",
+        LogisticRegression(max_iter=1000, solver="liblinear", random_state=RANDOM_STATE),
+        X,
+        y,
+    )
 
 
 def run_random_forest(X, y) -> dict:

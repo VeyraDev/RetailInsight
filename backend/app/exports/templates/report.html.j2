@@ -9,19 +9,19 @@
     * { box-sizing: border-box; }
     body { font-family: "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; margin: 0; padding: 32px 40px; color: #2c2c2c; background: #f5f6f7; }
     .report { max-width: 960px; margin: 0 auto; background: #fff; padding: 36px 44px; border-radius: 4px; }
-    h1 { color: var(--green); font-size: 24px; margin: 0 0 8px; }
-    h2 { color: var(--green); font-size: 16px; margin: 28px 0 12px; padding-bottom: 6px; border-bottom: 1px solid var(--border); }
-    .meta { color: var(--muted); font-size: 13px; margin-bottom: 24px; }
+    h1 { color: #2d5a3d; font-size: 24px; margin: 0 0 8px; }
+    h2 { color: #2d5a3d; font-size: 16px; margin: 28px 0 12px; padding-bottom: 6px; border-bottom: 1px solid #e8e8e8; }
+    .meta { color: #6b6b6b; font-size: 13px; margin-bottom: 24px; }
     table { width: 100%; border-collapse: collapse; font-size: 13px; margin-bottom: 12px; }
-    th, td { border: 1px solid var(--border); padding: 8px 10px; text-align: left; }
-    th { background: #f0f5f1; color: var(--green); font-weight: 600; }
-    .score { font-size: 28px; font-weight: 700; color: var(--green); }
+    th, td { border: 1px solid #e8e8e8; padding: 8px 10px; text-align: left; }
+    th { background: #f0f5f1; color: #2d5a3d; font-weight: 600; }
+    .score { font-size: 28px; font-weight: 700; color: #2d5a3d; }
     ul { margin: 0; padding-left: 20px; line-height: 1.75; font-size: 14px; }
     .chart-block { margin: 16px 0; text-align: center; }
-    .chart-block img { max-width: 100%; height: auto; border: 1px solid var(--border); border-radius: 4px; }
-    .chart-caption { font-size: 12px; color: var(--muted); margin-top: 6px; }
-    .tag { display: inline-block; background: #e8f2eb; color: var(--green); padding: 2px 8px; border-radius: 4px; font-size: 12px; }
-    .footer { margin-top: 32px; font-size: 12px; color: var(--muted); text-align: center; }
+    .chart-block img { max-width: 100%; height: auto; border: 1px solid #e8e8e8; border-radius: 4px; }
+    .chart-caption { font-size: 12px; color: #6b6b6b; margin-top: 6px; }
+    .tag { display: inline-block; background: #e8f2eb; color: #2d5a3d; padding: 2px 8px; border-radius: 4px; font-size: 12px; }
+    .footer { margin-top: 32px; font-size: 12px; color: #6b6b6b; text-align: center; }
   </style>
 </head>
 <body>
@@ -50,14 +50,13 @@
     </table>
     {% if quality.column_issues %}
     <table>
-      <tr><th>字段</th><th>缺失</th><th>IQR异常</th><th>Z异常</th><th>IF异常</th></tr>
+      <tr><th>字段</th><th>缺失</th><th>IQR异常</th><th>Z异常</th></tr>
       {% for c in quality.column_issues[:10] %}
       <tr>
         <td>{{ c.column_name }}</td>
         <td>{{ c.missing_count }}</td>
         <td>{{ c.outlier_iqr }}</td>
         <td>{{ c.outlier_zscore }}</td>
-        <td>{{ c.get('outlier_iforest', 0) }}</td>
       </tr>
       {% endfor %}
     </table>
@@ -82,7 +81,7 @@
     <table>
       <tr><th>统计量</th>{% for col in stats.columns %}<th>{{ col }}</th>{% endfor %}</tr>
       {% for row in stats.rows %}
-      <tr><td>{{ row.stat }}</td>{% for col in stats.columns %}<td>{{ row.values[col] }}</td>{% endfor %}</tr>
+      <tr><td>{{ row.stat }}</td>{% for col in stats.columns %}<td>{{ row["values"][col] }}</td>{% endfor %}</tr>
       {% endfor %}
     </table>
     {% else %}

@@ -57,13 +57,8 @@
                 <span v-else>0</span>
               </template>
             </el-table-column>
-            <el-table-column label="IF异常" width="80">
-              <template #default="{ row }">
-                <span v-if="(row.outlier_iforest ?? 0) > 0" class="ri-num-warn">{{ row.outlier_iforest }}</span>
-                <span v-else>0</span>
-              </template>
-            </el-table-column>
           </el-table>
+          <p class="if-hint">Isolation Forest 异常检测请在「数据清洗」页按需选择；质量检测默认使用 IQR 与 Z-Score。</p>
         </div>
       </div>
 
@@ -155,6 +150,13 @@ onMounted(async () => {
   color: var(--ri-text-muted);
   font-size: 13px;
   margin: 0;
+}
+
+.if-hint {
+  margin: 8px 0 0;
+  font-size: 12px;
+  color: var(--ri-text-muted);
+  line-height: 1.5;
 }
 
 .flat-table :deep(.el-table__inner-wrapper::before) {

@@ -26,6 +26,8 @@ class DatasetService:
         self.log_service = LogService(db)
 
     def _to_summary(self, ds: Dataset) -> dict:
+        original_missing = not Path(ds.file_path).exists()
+        processed_missing = bool(ds.processed_path) and not Path(ds.processed_path).exists()
         return {
             "id": ds.id,
             "dataset_name": ds.dataset_name,
@@ -37,7 +39,9 @@ class DatasetService:
             "duplicate_count": ds.duplicate_count,
             "quality_score": ds.quality_score,
             "current_version": ds.current_version,
-            "has_processed": bool(ds.processed_path),
+            "has_processed": bool(ds.processed_path) and not processed_missing,
+            "file_missing": original_missing,
+            "processed_missing": processed_missing,
             "created_at": ds.created_at.isoformat() if ds.created_at else "",
         }
 

@@ -41,6 +41,8 @@ export interface MlRunResponse {
   feature_columns?: string[]
   target_column?: string
   label?: string
+  sampled_rows?: number
+  original_rows?: number
   results: MlAlgorithmResult[]
 }
 

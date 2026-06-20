@@ -21,6 +21,9 @@ from app.ml.schemas import (
 )
 
 
+MAX_CLUSTER_ROWS = 3000
+
+
 class MlService:
     def __init__(self, db: Session):
         self.db = db
@@ -39,6 +42,9 @@ class MlService:
     def run_clustering(self, user_id: int, body: MlClusteringRequest) -> dict:
         df = self._load(body.dataset_id, user_id, body.source)
         X, features = prepare_cluster_features(df, body.feature_columns)
+        original_rows = len(X)
+        if len(X) > MAX_CLUSTER_ROWS:
+            X = X.sample(MAX_CLUSTER_ROWS, random_state=42)
         algos = body.algorithms or ["kmeans", "dbscan"]
         params = body.params or {}
         results = []
@@ -77,7 +83,13 @@ class MlService:
             user_id, "ml", "dataset", body.dataset_id, f"聚类分析完成（{len(results)} 个算法）"
         )
         self.db.commit()
-        return {"dataset_id": body.dataset_id, "feature_columns": features, "results": results}
+        return {
+            "dataset_id": body.dataset_id,
+            "feature_columns": features,
+            "sampled_rows": len(X),
+            "original_rows": original_rows,
+            "results": results,
+        }
 
     def run_classification(self, user_id: int, body: MlClassificationRequest) -> dict:
         df = self._load(body.dataset_id, user_id, body.source)

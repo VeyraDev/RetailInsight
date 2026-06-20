@@ -40,7 +40,19 @@ def _build_result(
     if n_clusters >= 2 and n_noise < len(labels):
         valid_mask = labels != -1
         if valid_mask.sum() >= 2 and len(set(labels[valid_mask])) >= 2:
-            metrics["silhouette"] = round(float(silhouette_score(scaled[valid_mask], labels[valid_mask])), 4)
+            valid_count = int(valid_mask.sum())
+            sample_size = min(2000, valid_count)
+            metrics["silhouette"] = round(
+                float(
+                    silhouette_score(
+                        scaled[valid_mask],
+                        labels[valid_mask],
+                        sample_size=sample_size,
+                        random_state=42,
+                    )
+                ),
+                4,
+            )
             metrics["calinski_harabasz"] = round(float(calinski_harabasz_score(scaled[valid_mask], labels[valid_mask])), 2)
             metrics["davies_bouldin"] = round(float(davies_bouldin_score(scaled[valid_mask], labels[valid_mask])), 4)
     elif algorithm == "dbscan" and (n_clusters == 0 or n_noise == len(labels)):

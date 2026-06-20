@@ -30,6 +30,7 @@
 
     <el-tabs v-if="ready" v-model="activeTab" class="ml-tabs">
       <el-tab-pane label="订单价值分群" name="clustering" class="ml-tab-pane">
+        <p v-if="clusterSampleNote" class="tab-hint">{{ clusterSampleNote }}</p>
         <el-button type="primary" :loading="running" :disabled="running" @click="runCluster">
           运行聚类（KMeans vs DBSCAN）
         </el-button>
@@ -97,6 +98,7 @@ const pcaPoints = ref<{ x: number; y: number }[]>(analysisStore.getMlState(0).pc
 const pcaRef = ref<HTMLDivElement | null>(null)
 let pcaChart: echarts.ECharts | null = null
 const columnHint = ref('')
+const clusterSampleNote = ref('')
 const hasProfitColumn = ref(true)
 
 const classLabelHint = computed(() =>
@@ -164,6 +166,14 @@ async function runCluster() {
   try {
     const res = await runClustering(datasetId.value, source.value)
     clusterResults.value = res.data.data.results
+    const sampled = res.data.data.sampled_rows
+    const original = res.data.data.original_rows
+    if (sampled != null && original != null && original > sampled) {
+      clusterSampleNote.value =
+        `为保证 Web 交互性能，聚类分析对 ${original} 行数据抽样 ${sampled} 行（random_state=42），结果可复现。`
+    } else {
+      clusterSampleNote.value = ''
+    }
     ElMessage.success('聚类分析完成')
   } catch {
     /* 拦截器已提示具体原因 */

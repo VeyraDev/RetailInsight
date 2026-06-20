@@ -73,13 +73,17 @@ class ReportBuilder:
         ml_tasks = self.ml_repo.list_tasks(user_id, dataset_id)
         ml_rows = []
         for t in ml_tasks[:12]:
-            metrics = json.loads(t.metrics_json or "{}")
+            raw_result = json.loads(t.metrics_json or "{}")
+            metrics = raw_result.get("metrics", raw_result)
             ml_rows.append({
                 "task_name": t.task_name,
                 "analysis_type": t.analysis_type,
                 "algorithm": t.algorithm,
                 "metrics": metrics,
-                "created_at": t.created_at.strftime("%Y-%m-%d %H:%M") if t.created_at else "",
+                "created_at": (
+                    t.created_at.strftime("%Y-%m-%d %H:%M")
+                    if t.created_at else ""
+                ),
             })
 
         chart_images = []
